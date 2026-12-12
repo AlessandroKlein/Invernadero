@@ -15,6 +15,21 @@
 
 namespace gh {
 
+struct PartitionInfo {
+  struct Partition {
+    String label;
+    uint32_t address;
+    uint32_t size;
+    uint8_t type;
+    uint8_t subtype;
+    String state;  // new, pending_verify, valid, invalid, aborted, undefined
+  };
+  Partition running;
+  Partition next;
+  Partition otadata;
+  String currentVersion;
+};
+
 class OtaManager {
 public:
   void begin(const char* hostname);
@@ -25,6 +40,20 @@ public:
   // instalación terminaron correctamente (se reinicia inmediatamente).
   // netClient: cliente de red activo (WiFi o Ethernet) para el caso HTTP.
   bool applyFromUrl(const String& url, const String& expectedSha, Client* netClient = nullptr);
+
+  // Verifica actualizaciones desde URL configurada o GitHub releases.
+  // Retorna JSON con latest_version, update_available, firmware_url, release_notes.
+  String checkForUpdate(const String& url = "");
+
+  // Descarga e instala firmware desde URL con SHA-256 opcional.
+  // Wrapper alrededor de applyFromUrl para consistencia.
+  bool downloadAndApply(const String& url, const String& sha256, Client* client = nullptr);
+
+  // Obtiene información de particiones OTA.
+  PartitionInfo getPartitionInfo() const;
+
+  // Verifica firma ECDSA P-256 (mbedtls) - future proof para firmas de firmware.
+  bool verifySignature(const uint8_t* pubkey, const uint8_t* digest, const char* sigB64);
 
   bool updating() const { return updating_; }
 

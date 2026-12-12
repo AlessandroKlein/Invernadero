@@ -1,6 +1,8 @@
 #include "system/OtaManager.hpp"
 #include "system/Device.hpp"
+#include "core/Version.hpp"
 
+#include <ArduinoJson.h>
 #include <esp_ota_ops.h>
 #include <Update.h>
 #include <HTTPClient.h>
@@ -242,6 +244,123 @@ bool OtaManager::applyFromUrl(const String& url, const String& expectedSha, Clie
   Update.abort();
   Device::setState(DeviceState::RUN);
   updating_ = false;
+  return false;
+}
+
+// Verifica actualizaciones desde URL o GitHub releases.
+// Retorna JSON string con la información de la actualización.
+String OtaManager::checkForUpdate(const String& url) {
+  String checkUrl = url;
+  if (checkUrl.length() == 0) {
+    checkUrl = "https://api.github.com/repos/AlessandroKlein/Invernadero/releases/latest";
+  }
+  
+  DynamicJsonDocument doc(1024);
+  doc["current_version"] = GH_FW_VERSION;
+  
+  // Try to use network if available
+  WiFiClient client;
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    http.begin(client, checkUrl);
+    http.setTimeout(10000);
+    int code = http.GET();
+    if (code == 200) {
+      String payload = http.getString();
+      DynamicJsonDocument resp(2048);
+      DeserializationError err = deserializeJson(resp, payload);
+      if (!err) {
+        String latestVersion = resp["tag_name"] | "";
+        latestVersion.replace("v", "");
+        doc["latest_version"] = latestVersion;
+        doc["update_available"] = (latestVersion != GH_FW_VERSION && latestVersion.length() > 0);
+        
+        // Find firmware asset
+        JsonArray assets = resp["assets"].as<JsonArray>();
+        for (JsonObject asset : assets) {
+          String name = asset["name"] | "";
+          if (name.endsWith(".bin") || name.endsWith(".elf")) {
+            doc["firmware_url"] = asset["browser_download_url"] | "";
+            break;
+          }
+        }
+        doc["release_notes"] = resp["body"] | "";
+        doc["published_at"] = resp["published_at"] | "";
+      }
+    } else {
+      doc["error"] = "HTTP " + String(code);
+    }
+    http.end();
+  } else {
+    doc["error"] = "No network connection";
+  }
+  
+  String out; serializeJson(doc, out);
+  return out;
+}
+
+// Wrapper around applyFromUrl for consistency.
+bool OtaManager::downloadAndApply(const String& url, const String& sha256, Client* client) {
+  return applyFromUrl(url, sha256, client);
+}
+
+// Obtiene información de particiones OTA.
+gh::PartitionInfo OtaManager::getPartitionInfo() const {
+  gh::PartitionInfo info;
+  info.currentVersion = GH_FW_VERSION;
+  
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  const esp_partition_t* next = esp_ota_get_next_update_partition(NULL);
+  
+  if (running) {
+    info.running.label = running->label;
+    info.running.address = (uint32_t)running->address;
+    info.running.size = running->size;
+    info.running.type = running->type;
+    info.running.subtype = running->subtype;
+    
+    esp_ota_img_states_t state;
+    if (esp_ota_get_state_partition(running, &state) == ESP_OK) {
+      const char* states[] = {"new", "pending_verify", "valid", "invalid", "aborted", "undefined"};
+      info.running.state = states[state];
+    }
+  }
+  
+  if (next) {
+    info.next.label = next->label;
+    info.next.address = (uint32_t)next->address;
+    info.next.size = next->size;
+    info.next.type = next->type;
+    info.next.subtype = next->subtype;
+    
+    esp_ota_img_states_t state;
+    if (esp_ota_get_state_partition(next, &state) == ESP_OK) {
+      const char* states[] = {"new", "pending_verify", "valid", "invalid", "aborted", "undefined"};
+      info.next.state = states[state];
+    }
+  }
+  
+  const esp_partition_t* otadata = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+  if (otadata) {
+    info.otadata.label = "otadata";
+    info.otadata.address = (uint32_t)otadata->address;
+    info.otadata.size = otadata->size;
+    info.otadata.type = otadata->type;
+    info.otadata.subtype = otadata->subtype;
+    info.otadata.state = "data";
+  }
+  
+  return info;
+}
+
+// Verifica firma ECDSA P-256 usando mbedtls - placeholder para future proof.
+// Implementación completa requiere mbedtls headers específicos (ecp.h, ecdsa.h, base64.h).
+// pubkey: 64 bytes (X || Y), digest: 32 bytes (SHA-256), sigB64: base64 encoded DER signature.
+bool OtaManager::verifySignature(const uint8_t* pubkey, const uint8_t* digest, const char* sigB64) {
+  (void)pubkey; (void)digest; (void)sigB64;
+  // TODO: Implementar con mbedtls completo cuando se requiera firma de firmware
+  // Requiere: #include <mbedtls/ecp.h>, #include <mbedtls/ecdsa.h>, #include <mbedtls/base64.h>
+  Serial.println("[OTA] verifySignature: not implemented (future proof)");
   return false;
 }
 

@@ -13,14 +13,18 @@
 
 namespace gh {
 
-class NetworkManager {
+class NetManager {
 public:
+  enum class Mode { STA, AP, ETHERNET, NONE };
+
   void begin(const SystemConfig& cfg);
   void loop();                 // Mantiene conexión y reconecta si es necesario
   bool connected() const;
   String ip() const;
   bool isApMode() const { return apMode_; }
   bool isEthernet() const { return useEthernet_; }
+  Mode getMode() const { return mode_; }
+  String getActiveIP() const;
 
   // Cliente de red activo (WiFi o Ethernet) para MQTT y HTTP.
   Client* client() { return client_; }
@@ -28,6 +32,7 @@ public:
 private:
   bool apMode_ = false;
   bool useEthernet_ = false;
+  Mode mode_ = Mode::NONE;
   String hostname_ = "invernadero";
   Client* client_ = nullptr;
   WiFiClient wifiClient_;

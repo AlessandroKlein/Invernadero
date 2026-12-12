@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Invernadero - Sistema de Automatización Modular">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <title>Invernadero</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" href="assets/favicon.svg">
+  <style>
+    /* Critical CSS inlined for fast first paint */
+    :root {
+      --bg-primary: #000000;
+      --bg-secondary: #1d1d1f;
+      --bg-tertiary: #2c2c2e;
+      --fg-primary: #f5f5f7;
+      --fg-secondary: #86868b;
+      --fg-tertiary: #6e6e73;
+      --accent: #0071e3;
+      --border: #38383a;
+      --radius: 12px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--bg-primary); color: var(--fg-primary); min-height: 100vh; }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .header { position: sticky; top: 0; z-index: 200; background: var(--bg-secondary); border-bottom: 1px solid var(--border); backdrop-filter: blur(20px); padding: var(--space-3) var(--space-4); }
+    .header-content { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+    .header-title { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+    .main { flex: 1; padding: var(--space-4); max-width: 1400px; margin: 0 auto; width: 100%; }
+    .grid { display: grid; gap: var(--space-4); }
+    .grid-cols-1 { grid-template-columns: 1fr; }
+    .grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 1024px) { .grid-cols-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .grid-cols-4, .grid-cols-2 { grid-template-columns: 1fr; } }
+    .skeleton { background: linear-gradient(90deg, var(--bg-tertiary) 25%, var(--bg-card) 50%, var(--bg-tertiary) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: var(--radius); }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .loading { display: flex; align-items: center; justify-content: center; min-height: 200px; color: var(--fg-tertiary); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header" role="banner">
+      <div class="header-content">
+        <div class="header-left">
+          <svg class="header-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20M17 5H7a2 2 0 0 0 0 4h10a2 2 0 0 0 0-4Z"></path>
+            <path d="M17 14H7a2 2 0 0 1 0-4h10a2 2 0 0 1 0 4Z"></path>
+            <path d="M12 5v14"></path>
+          </svg>
+          <h1 class="header-title">Invernadero</h1>
+        </div>
+        <div class="header-right">
+          <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="theme-toggle-icon sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+            </svg>
+            <svg class="theme-toggle-icon moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <button class="btn btn-icon btn-secondary" id="userMenuBtn" aria-label="Menú de usuario" aria-expanded="false" aria-haspopup="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main" role="main">
+      <!-- Alarm Banner -->
+      <div class="alarm-banner hidden" id="alarmBanner" role="alert" aria-live="assertive">
+        <div class="alarm-content">
+          <svg class="alarm-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <path d="M12 9v4"></path>
+            <path d="M12 17h.01"></path>
+          </svg>
+          <span class="alarm-text" id="alarmText"></span>
+        </div>
+        <button class="alarm-dismiss" id="alarmDismiss" aria-label="Cerrar alarma">Cerrar</button>
+      </div>
+
+      <!-- Page Header -->
+      <header class="page-header">
+        <h2 class="page-title">Dashboard</h2>
+        <p class="page-subtitle" id="deviceStatus">Cargando...</p>
+      </header>
+
+      <!-- Sensors Grid -->
+      <section class="section" aria-labelledby="sensorsTitle">
+        <div class="section-header">
+          <h3 class="section-title" id="sensorsTitle">Sensores</h3>
+        </div>
+        <div class="grid grid-cols-4" id="sensorsGrid" role="list">
+          <!-- Sensors injected by JS -->
+        </div>
+      </section>
+
+      <!-- Actuators Grid -->
+      <section class="section" aria-labelledby="actuatorsTitle">
+        <div class="section-header">
+          <h3 class="section-title" id="actuatorsTitle">Actuadores</h3>
+        </div>
+        <div class="grid grid-cols-4" id="actuatorsGrid" role="list">
+          <!-- Actuators injected by JS -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" id="bottomNav" role="navigation" aria-label="Navegación principal">
+      <a href="/" class="bottom-nav-item active" data-page="dashboard" aria-current="page">
+        <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span>Dashboard</span>
+      </a>
+      <a href="/sensors" class="bottom-nav-item" data-page="sensors">
+        <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path>
+          <path d="M12 6v6l4 2"></path>
+        </svg>
+        <span>Sensores</span>
+      </a>
+      <a href="/actuators" class="bottom-nav-item" data-page="actuators">
+        <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+          <path d="M8 21h8"></path>
+          <path d="M12 17v4"></path>
+        </svg>
+        <span>Actuadores</span>
+      </a>
+      <a href="/config" class="bottom-nav-item" data-page="config">
+        <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Config</span>
+      </a>
+      <a href="/ota" class="bottom-nav-item" data-page="ota">
+        <svg class="bottom-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+        <span>OTA</span>
+      </a>
+    </nav>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/sensors.js"></script>
+  <script src="js/actuators.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

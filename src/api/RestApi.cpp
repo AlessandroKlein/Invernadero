@@ -2,7 +2,9 @@
 
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <HTTPClient.h>
 #include <esp_system.h>
+#include <esp_ota_ops.h>
 
 #include "web/WebAssets.hpp"
 #include "system/Device.hpp"
@@ -28,7 +30,7 @@ static ActuatorRole roleFromString(const String& s) {
 }
 
 void RestApi::begin(ConfigManager* cfg, SensorManager* s, ActuatorManager* a, History* h,
-                    NetworkManager* net, MqttManager* mqtt) {
+                    NetManager* net, MqttManager* mqtt) {
   cfg_ = cfg; sensors_ = s; actuators_ = a; history_ = h;
   network_ = net; mqtt_ = mqtt;
   setupRoutes();
@@ -38,6 +40,8 @@ void RestApi::begin(ConfigManager* cfg, SensorManager* s, ActuatorManager* a, Hi
 void RestApi::setupRoutes() {
   server_.on("/", HTTP_GET, [this]() { handleRoot(); });
   server_.on("/pins", HTTP_GET, [this]() { handlePins(); });
+  server_.on("/ota", HTTP_GET, [this]() { handleOtaPage(); });
+  server_.on("/login", HTTP_GET, [this]() { handleLoginPage(); });
   server_.on("/api/v1/status", HTTP_GET, [this]() { handleStatus(); });
   server_.on("/api/v1/sensors", HTTP_GET, [this]() { handleSensors(); });
   server_.on("/api/v1/weather", HTTP_GET, [this]() { handleWeather(); });
@@ -65,6 +69,10 @@ void RestApi::setupRoutes() {
   server_.on("/api/v1/modbus", HTTP_GET, [this]() { handleModbus(); });
   server_.on("/api/v1/firmware", HTTP_GET, [this]() { handleFirmware(); });
   server_.on("/api/v1/ota", HTTP_GET, [this]() { handleOta(); });
+  server_.on("/api/v1/ota/rollback", HTTP_POST, [this]() { if (requireAuth()) handleOtaRollback(); });
+  server_.on("/api/v1/ota/check", HTTP_GET, [this]() { handleOtaCheck(); });
+  server_.on("/api/v1/ota/download", HTTP_GET, [this]() { if (requireAuth()) handleOtaDownload(); });
+  server_.on("/api/v1/ota/status", HTTP_GET, [this]() { handleOtaStatus(); });
   server_.on("/api/v1/zones", HTTP_GET, [this]() { handleZones(); });
   server_.on("/api/v1/diagnostics", HTTP_GET, [this]() { handleDiagnostics(); });
   server_.on("/api/v1/reset", HTTP_POST, [this]() { if (requireAuth()) handleReset(); });
@@ -95,13 +103,35 @@ void RestApi::setupRoutes() {
 
 void RestApi::handleRoot() {
   server_.sendHeader("Cache-Control", "no-cache");
-  server_.send(200, "text/html", WebAssets::INDEX_HTML);
+  server_.sendHeader("Content-Encoding", "gzip");
+  server_.sendHeader("Content-Length", String(WebAssets::INDEX_HTML_GZ_len));
+  server_.send(200, "text/html", "");
+  server_.sendContent((const char*)WebAssets::INDEX_HTML_GZ, WebAssets::INDEX_HTML_GZ_len);
 }
 
 void RestApi::handlePins() {
   // Página de pines: solo HTML (accesible desde la IP del dispositivo), no JSON.
   server_.sendHeader("Cache-Control", "no-cache");
-  server_.send(200, "text/html", WebAssets::PINS_HTML);
+  server_.sendHeader("Content-Encoding", "gzip");
+  server_.sendHeader("Content-Length", String(WebAssets::PINS_HTML_GZ_len));
+  server_.send(200, "text/html", "");
+  server_.sendContent((const char*)WebAssets::PINS_HTML_GZ, WebAssets::PINS_HTML_GZ_len);
+}
+
+void RestApi::handleOtaPage() {
+  server_.sendHeader("Cache-Control", "no-cache");
+  server_.sendHeader("Content-Encoding", "gzip");
+  server_.sendHeader("Content-Length", String(WebAssets::OTA_HTML_GZ_len));
+  server_.send(200, "text/html", "");
+  server_.sendContent((const char*)WebAssets::OTA_HTML_GZ, WebAssets::OTA_HTML_GZ_len);
+}
+
+void RestApi::handleLoginPage() {
+  server_.sendHeader("Cache-Control", "no-cache");
+  server_.sendHeader("Content-Encoding", "gzip");
+  server_.sendHeader("Content-Length", String(WebAssets::LOGIN_HTML_GZ_len));
+  server_.send(200, "text/html", "");
+  server_.sendContent((const char*)WebAssets::LOGIN_HTML_GZ, WebAssets::LOGIN_HTML_GZ_len);
 }
 
 void RestApi::handleDetect() {
@@ -420,6 +450,276 @@ void RestApi::handleOta() {
   server_.send(200, "application/json", out);
 }
 
+void RestApi::handleOtaRollback() {
+  // Rollback OTA: marca la partición anterior como válida y reinicia
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  const esp_partition_t* next = esp_ota_get_next_update_partition(NULL);
+  if (!running || !next) {
+    server_.send(500, "application/json", "{\"error\":\"no partition info\"}");
+    return;
+  }
+  esp_ota_set_boot_partition(next);
+  Serial.println("[OTA] Rollback iniciado, reiniciando...");
+  delay(200);
+  ESP.restart();
+}
+
+void RestApi::handleOtaCheck() {
+  // Check for updates from configured URL or GitHub releases
+  SystemConfig c = cfg_->get();
+  String url = c.otaCheckUrl;
+  if (url.length() == 0) {
+    // Default to GitHub releases API
+    url = "https://api.github.com/repos/AlessandroKlein/Invernadero/releases/latest";
+  }
+  
+  DynamicJsonDocument doc(1024);
+  doc["current_version"] = GH_FW_VERSION;
+  
+  if (network_ && network_->client() && network_->connected()) {
+    HTTPClient http;
+    WiFiClient* client = static_cast<WiFiClient*>(network_->client());
+    http.begin(*client, url);
+    http.setTimeout(10000);
+    int code = http.GET();
+    if (code == 200) {
+      String payload = http.getString();
+      DynamicJsonDocument resp(2048);
+      DeserializationError err = deserializeJson(resp, payload);
+      if (!err) {
+        String latestVersion = resp["tag_name"] | "";
+        latestVersion.replace("v", "");
+        doc["latest_version"] = latestVersion;
+        doc["update_available"] = (latestVersion != GH_FW_VERSION && latestVersion.length() > 0);
+        
+        // Find firmware asset
+        JsonArray assets = resp["assets"].as<JsonArray>();
+        for (JsonObject asset : assets) {
+          String name = asset["name"] | "";
+          if (name.endsWith(".bin") || name.endsWith(".elf")) {
+            doc["firmware_url"] = asset["browser_download_url"] | "";
+            break;
+          }
+        }
+        doc["release_notes"] = resp["body"] | "";
+        doc["published_at"] = resp["published_at"] | "";
+      }
+    } else {
+      doc["error"] = "HTTP " + String(code);
+    }
+    http.end();
+  } else {
+    doc["error"] = "No network connection";
+  }
+  
+  String out; serializeJson(doc, out);
+  server_.send(200, "application/json", out);
+}
+
+void RestApi::handleOtaDownload() {
+  // Stream firmware binary with Range support
+  if (!server_.hasArg("url")) {
+    server_.send(400, "application/json", "{\"error\":\"url parameter required\"}");
+    return;
+  }
+  
+  String url = server_.arg("url");
+  String expectedSha = server_.arg("sha256");
+  
+  if (!network_ || !network_->client() || !network_->connected()) {
+    server_.send(503, "application/json", "{\"error\":\"No network connection\"}");
+    return;
+  }
+  
+  // Parse URL
+  String host, path;
+  uint16_t port = 80;
+  bool https = url.startsWith("https://");
+  String u = url;
+  if (u.startsWith("http://")) u = u.substring(7);
+  else if (u.startsWith("https://")) u = u.substring(8);
+  int slash = u.indexOf('/');
+  if (slash < 0) { host = u; path = "/"; } else { host = u.substring(0, slash); path = u.substring(slash); }
+  int colon = host.indexOf(':');
+  if (colon > 0) { port = (uint16_t)host.substring(colon + 1).toInt(); host = host.substring(0, colon); }
+  
+  // Check Range header for resume support
+  String rangeHeader = server_.header("Range");
+  long rangeStart = 0;
+  long rangeEnd = -1;
+  if (rangeHeader.startsWith("bytes=")) {
+    String range = rangeHeader.substring(6);
+    int dash = range.indexOf('-');
+    if (dash > 0) {
+      rangeStart = range.substring(0, dash).toInt();
+      rangeEnd = range.substring(dash + 1).toInt();
+    }
+  }
+  
+  WiFiClient* client = static_cast<WiFiClient*>(network_->client());
+  if (!client->connect(host.c_str(), port)) {
+    server_.send(502, "application/json", "{\"error\":\"Failed to connect to firmware host\"}");
+    return;
+  }
+  
+  // Forward request to firmware host
+  client->print("GET " + path + " HTTP/1.1\r\n");
+  client->print("Host: " + host + "\r\n");
+  client->print("User-Agent: Invernadero-OTA\r\n");
+  client->print("Connection: close\r\n");
+  if (rangeStart > 0 || rangeEnd >= 0) {
+    client->print("Range: bytes=" + String(rangeStart) + "-" + (rangeEnd >= 0 ? String(rangeEnd) : "") + "\r\n");
+  }
+  client->print("\r\n");
+  
+  // Read response headers
+  String statusLine;
+  uint32_t start = millis();
+  while (millis() - start < 10000) {
+    if (client->available()) {
+      char ch = client->read();
+      if (ch == '\n') break;
+      if (ch != '\r') statusLine += ch;
+    } else delay(1);
+  }
+  
+  int code = statusLine.substring(9, 12).toInt();
+  if (code != 200 && code != 206) {
+    client->stop();
+    server_.send(502, "application/json", "{\"error\":\"Firmware host returned " + String(code) + "\"}");
+    return;
+  }
+  
+  long contentLength = -1;
+  bool chunked = false;
+  for (;;) {
+    String line;
+    start = millis();
+    while (millis() - start < 5000) {
+      if (client->available()) {
+        char ch = client->read();
+        if (ch == '\n') break;
+        if (ch != '\r') line += ch;
+      } else delay(1);
+    }
+    line.trim();
+    if (line.length() == 0) break;
+    String lower = line; lower.toLowerCase();
+    if (lower.startsWith("content-length:")) contentLength = lower.substring(15).toInt();
+    else if (lower.startsWith("transfer-encoding:") && lower.indexOf("chunked") >= 0) chunked = true;
+  }
+  
+  // Set response headers
+  server_.sendHeader("Content-Type", "application/octet-stream");
+  server_.sendHeader("Cache-Control", "public, max-age=31536000");
+  if (code == 206) {
+    server_.sendHeader("Content-Range", "bytes " + String(rangeStart) + "-" + (rangeEnd >= 0 ? String(rangeEnd) : String(rangeStart + contentLength - 1)) + "/" + String(rangeStart + contentLength));
+    server_.send(206);
+  } else {
+    if (contentLength > 0) server_.sendHeader("Content-Length", String(contentLength));
+    server_.send(200);
+  }
+  
+  // Stream firmware binary to client
+  uint8_t buf[2048];
+  long remaining = contentLength;
+  if (chunked) {
+    // Handle chunked encoding
+    while (client->connected()) {
+      String sizeLine;
+      start = millis();
+      while (millis() - start < 5000) {
+        if (client->available()) {
+          char ch = client->read();
+          if (ch == '\n') break;
+          if (ch != '\r') sizeLine += ch;
+        } else delay(1);
+      }
+      sizeLine.trim();
+      long chunkSize = strtol(sizeLine.c_str(), nullptr, 16);
+      if (chunkSize <= 0) break;
+      
+      long chunkRemaining = chunkSize;
+      while (chunkRemaining > 0) {
+        if (!client->connected()) break;
+        size_t avail = client->available();
+        if (avail == 0) { delay(1); continue; }
+        size_t n = avail > sizeof(buf) ? sizeof(buf) : avail;
+        if ((long)n > chunkRemaining) n = chunkRemaining;
+        int got = client->read(buf, n);
+        if (got <= 0) break;
+        server_.sendContent((const char*)buf, got);
+        chunkRemaining -= got;
+      }
+      // Read CRLF after chunk
+      client->read(); client->read();
+    }
+  } else {
+    while (remaining > 0 && client->connected()) {
+      size_t avail = client->available();
+      if (avail == 0) { delay(1); continue; }
+      size_t n = avail > sizeof(buf) ? sizeof(buf) : avail;
+      if ((long)n > remaining) n = remaining;
+      int got = client->read(buf, n);
+      if (got <= 0) break;
+      server_.sendContent((const char*)buf, got);
+      remaining -= got;
+    }
+  }
+  
+  client->stop();
+}
+
+void RestApi::handleOtaStatus() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  const esp_partition_t* next = esp_ota_get_next_update_partition(NULL);
+  
+  DynamicJsonDocument doc(1024);
+  
+  if (running) {
+    JsonObject r = doc.createNestedObject("running");
+    r["label"] = running->label;
+    r["address"] = (uint32_t)running->address;
+    r["size"] = running->size;
+    r["type"] = running->type;
+    r["subtype"] = running->subtype;
+    
+    esp_ota_img_states_t state;
+    if (esp_ota_get_state_partition(running, &state) == ESP_OK) {
+      const char* states[] = {"new", "pending_verify", "valid", "invalid", "aborted", "undefined"};
+      r["state"] = states[state];
+    }
+  }
+  
+  if (next) {
+    JsonObject n = doc.createNestedObject("next_update");
+    n["label"] = next->label;
+    n["address"] = (uint32_t)next->address;
+    n["size"] = next->size;
+    n["type"] = next->type;
+    n["subtype"] = next->subtype;
+    
+    esp_ota_img_states_t state;
+    if (esp_ota_get_state_partition(next, &state) == ESP_OK) {
+      const char* states[] = {"new", "pending_verify", "valid", "invalid", "aborted", "undefined"};
+      n["state"] = states[state];
+    }
+  }
+  
+  // OTA data partition
+  const esp_partition_t* otadata = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, NULL);
+  if (otadata) {
+    JsonObject o = doc.createNestedObject("otadata");
+    o["address"] = (uint32_t)otadata->address;
+    o["size"] = otadata->size;
+  }
+  
+  doc["current_version"] = GH_FW_VERSION;
+  
+  String out; serializeJson(doc, out);
+  server_.send(200, "application/json", out);
+}
+
 void RestApi::handleZones() {
   SystemConfig c = cfg_->get();
   DynamicJsonDocument doc(512);
@@ -612,7 +912,7 @@ String RestApi::buildStatusJson() {
   doc["id"] = cfg.deviceId;
   doc["name"] = cfg.deviceName;
   doc["mode"] = "AUTO";
-  doc["state"] = deviceStateString(Device::state());
+  doc["state"] = gh::deviceStateString(Device::state());
   doc["config_version"] = cfg.configVersion;
   doc["simulation"] = cfg.simulation;
   doc["temperature"] = sensors_->temperature();

@@ -303,6 +303,7 @@ struct SystemConfig {
   char centralUrl[64] = "";
   uint16_t centralPort = 443;
   char centralToken[64] = "";
+  char otaCheckUrl[128] = "";          // URL para check de actualizaciones OTA (GitHub releases API)
 
   // RS485 / Modbus (sección 113).
   uint32_t rs485Baud = 9600;

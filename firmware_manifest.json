@@ -1,14 +1,49 @@
 {
   "project": "Invernadero",
   "channel": "stable",
-  "version": "3.29.0",
-  "release_date": "2026-10-02",
-  "firmware_url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.29.0/firmware.bin",
-  "sha256": "FFA3CCE8FE23FCABE56BD95B99B6AA1D7D35753D74EDB6B80629C6A72AAC0F4C",
-  "release_notes_url": "https://github.com/AlessandroKlein/Invernadero/releases/tag/v3.29.0",
-  "min_bootloader": "1.0.0",
-  "min_hardware": "rev0",
+  "version": "3.30.0",
+  "date": "2026-12-11",
   "hardware_profile": "ESP32-GH-V1",
   "config_schema": 2,
-  "protocol": 1
+  "protocol": 1,
+  "firmware": {
+    "esp32doit-devkit-v1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32doit-devkit-v1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-s3-devkitc-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-s3-devkitc-1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-s3r8": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-s3r8.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-s2-saola-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-s2-saola-1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-c3-devkitm-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-c3-devkitm-1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-c6-devkitc-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-c6-devkitc-1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-h2-devkitm-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-h2-devkitm-1.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-p4-function-ev-board": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-p4-function-ev-board.bin",
+      "sha256": "PENDING_BUILD"
+    },
+    "esp32-c61-devkitc-1": {
+      "url": "https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_esp32-c61-devkitc-1.bin",
+      "sha256": "PENDING_BUILD"
+    }
+  },
+  "changelog": "https://github.com/AlessandroKlein/Invernadero/blob/main/docs/es/invernadero/CHANGELOG.md",
+  "notes": "v3.30.0: OTA Rollback UI, Apple-style web UI, minification, 10 ESP32 targets, full documentation"
 }

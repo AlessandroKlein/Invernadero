@@ -349,6 +349,7 @@ String ConfigManager::toJson(const SystemConfig& c) {
   net["central_url"] = c.centralUrl;
   net["central_port"] = c.centralPort;
   net["central_token"] = c.centralToken;
+  net["ota_check_url"] = c.otaCheckUrl;
   net["rs485_baud"] = c.rs485Baud;
   net["rs485_parity"] = c.rs485Parity;
   net["rs485_stop"] = c.rs485StopBits;
@@ -535,6 +536,7 @@ bool ConfigManager::fromJson(const String& json, SystemConfig& out) {
     copyStr(n["central_url"], out.centralUrl, sizeof(out.centralUrl));
     out.centralPort = n["central_port"] | out.centralPort;
     copyStr(n["central_token"], out.centralToken, sizeof(out.centralToken));
+    copyStr(n["ota_check_url"], out.otaCheckUrl, sizeof(out.otaCheckUrl));
     out.rs485Baud = n["rs485_baud"] | out.rs485Baud;
     out.rs485Parity = n["rs485_parity"] | out.rs485Parity;
     out.rs485StopBits = n["rs485_stop"] | out.rs485StopBits;

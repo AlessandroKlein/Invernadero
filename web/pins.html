@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Configuración de Pines - Invernadero</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <style>
+    :root {
+      --bg-primary: #000000;
+      --bg-secondary: #1d1d1f;
+      --bg-tertiary: #2c2c2e;
+      --fg-primary: #f5f5f7;
+      --fg-secondary: #86868b;
+      --fg-tertiary: #6e6e73;
+      --accent: #0071e3;
+      --accent-soft: rgba(0, 113, 227, 0.15);
+      --warning: #ff9f0a;
+      --warning-soft: rgba(255, 159, 10, 0.15);
+      --error: #ff453a;
+      --error-soft: rgba(255, 69, 58, 0.15);
+      --success: #30d158;
+      --border: #38383a;
+      --radius: 12px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--bg-primary); color: var(--fg-primary); min-height: 100vh; padding: var(--space-4); }
+    .header { max-width: 800px; margin: 0 auto var(--space-6); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+    .header-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: var(--space-1); }
+    .header-subtitle { color: var(--fg-secondary); }
+    .warning-banner { background: var(--warning-soft); border: 1px solid var(--warning); border-radius: var(--radius); padding: var(--space-4); margin-bottom: var(--space-6); display: flex; align-items: flex-start; gap: var(--space-3); }
+    .warning-icon { flex-shrink: 0; color: var(--warning); }
+    .warning-text { color: var(--fg-primary); }
+    .card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-5); margin-bottom: var(--space-4); }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+    .card-title { font-size: 17px; font-weight: 600; }
+    .form-group { margin-bottom: var(--space-4); }
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+    .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--fg-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-input { width: 100%; padding: 10px 12px; font-family: inherit; font-size: 15px; color: var(--fg-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 8px; }
+    .form-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .form-input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .form-select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 40px; }
+    .form-help { font-size: 12px; color: var(--fg-tertiary); margin-top: 6px; }
+    .pin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+    .pin-item { display: flex; flex-direction: column; gap: 4px; }
+    .pin-label { font-size: 12px; color: var(--fg-tertiary); text-transform: uppercase; letter-spacing: 0.05em; }
+    .strapping-badge { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: var(--warning-soft); color: var(--warning); font-weight: 600; text-transform: uppercase; }
+    .locked-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .locked-content { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-6); max-width: 400px; text-align: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; font-family: inherit; font-size: 15px; font-weight: 500; border-radius: 10px; border: none; cursor: pointer; transition: all 120ms; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover:not(:disabled) { background: #0077ed; }
+    .btn-secondary { background: var(--bg-tertiary); color: var(--fg-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--bg-tertiary); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; box-shadow: 0 12px 48px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 12px; z-index: 1000; transform: translateX(120%); transition: transform 200ms; }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-left: 3px solid var(--success); }
+    .toast.error { border-left: 3px solid var(--error); }
+    @media (max-width: 768px) { body { padding: var(--space-3); } .form-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="warning-banner" id="lockedBanner" style="display: none;">
+    <svg class="warning-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+      <path d="M12 9v4"></path>
+      <path d="M12 17h.01"></path>
+    </svg>
+    <div class="warning-text">
+      <strong>Configuración bloqueada (GH_PINS_LOCKED)</strong><br>
+      Los pines están fijados por hardware (PCB fija). No se pueden modificar desde la interfaz.
+    </div>
+  </div>
+
+  <header class="header">
+    <h1 class="header-title">Configuración de Pines</h1>
+    <p class="header-subtitle">Asignación de GPIOs y expansores</p>
+  </header>
+
+  <div id="pinsContent">
+    <!-- Injected by JS -->
+  </div>
+
+  <div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+      <h2 class="card-title">Acciones</h2>
+    </div>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+      <button class="btn btn-primary" id="saveBtn" disabled>Guardar cambios</button>
+      <button class="btn btn-secondary" id="resetBtn" disabled>Restablecer</button>
+      <button class="btn btn-secondary" id="detectBtn">Detectar I²C</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="alert" aria-live="polite">
+    <span id="toastMessage"></span>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/pins.js"></script>
+</body>
+</html>

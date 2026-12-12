@@ -43,6 +43,7 @@
 #include "control/RuleEngine.hpp"
 
 #include "network/NetworkManager.hpp"
+// gh::NetManager is defined in network/NetworkManager.hpp
 #include "network/MqttManager.hpp"
 #include "network/WeatherStation.hpp"
 
@@ -88,7 +89,7 @@ struct App {
   RoofController roof;
   SafetyController safety;
   RuleEngine rules;
-  NetworkManager network;
+  NetManager network;
   MqttManager mqtt;
   WeatherStation weather;
   RestApi api;

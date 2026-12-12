@@ -16,6 +16,7 @@
 #include "storage/History.hpp"
 #include "storage/StorageManager.hpp"
 #include "network/NetworkManager.hpp"
+// NetManager is defined in network/NetworkManager.hpp
 #include "network/MqttManager.hpp"
 #include "network/WeatherStation.hpp"
 #include "control/RuleEngine.hpp"
@@ -30,7 +31,7 @@ namespace gh {
 class RestApi {
 public:
   void begin(ConfigManager* cfg, SensorManager* s, ActuatorManager* a, History* h,
-             NetworkManager* net = nullptr, MqttManager* mqtt = nullptr);
+             NetManager* net = nullptr, MqttManager* mqtt = nullptr);
   void loop() { server_.handleClient(); }
   void setRuleEngine(RuleEngine* r) { rules_ = r; }
   void setWeather(WeatherStation* w) { weather_ = w; }
@@ -53,7 +54,7 @@ private:
   SensorManager* sensors_ = nullptr;
   ActuatorManager* actuators_ = nullptr;
   History* history_ = nullptr;
-  NetworkManager* network_ = nullptr;
+  NetManager* network_ = nullptr;
   MqttManager* mqtt_ = nullptr;
   RuleEngine* rules_ = nullptr;
   WeatherStation* weather_ = nullptr;
@@ -100,6 +101,12 @@ private:
   void handleModbus();
   void handleFirmware();
   void handleOta();
+  void handleOtaRollback();
+  void handleOtaCheck();
+  void handleOtaDownload();
+  void handleOtaStatus();
+  void handleOtaPage();
+  void handleLoginPage();
   void handleZones();
   void handleDiagnostics();
   void handleReset();

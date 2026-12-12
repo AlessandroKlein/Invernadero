@@ -1,0 +1,195 @@
+/* Theme System - Light/Dark Mode & System Preferences */
+
+:root {
+  /* Default to dark mode, will be overridden by system preference or user choice */
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* System preference detection */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg-primary: #f5f5f7;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f2f2f7;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f2f2f7;
+    --bg-input: #ffffff;
+    --bg-input-focus: #f2f2f7;
+
+    --fg-primary: #1d1d1f;
+    --fg-secondary: #6e6e73;
+    --fg-tertiary: #86868b;
+    --fg-on-accent: #ffffff;
+    --fg-muted: #8e8e93;
+
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --accent-pressed: #005bb5;
+    --accent-soft: rgba(0, 113, 227, 0.1);
+    --accent-glow: rgba(0, 113, 227, 0.3);
+
+    --success: #30d158;
+    --success-soft: rgba(48, 209, 88, 0.1);
+    --warning: #ff9f0a;
+    --warning-soft: rgba(255, 159, 10, 0.1);
+    --error: #ff453a;
+    --error-soft: rgba(255, 69, 58, 0.1);
+
+    --border: #d2d2d7;
+    --border-focus: #0071e3;
+    --border-subtle: #e5e5ea;
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.12);
+    --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.16);
+    --shadow-accent: 0 4px 16px rgba(0, 113, 227, 0.2);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-primary: #000000;
+    --bg-secondary: #1d1d1f;
+    --bg-tertiary: #2c2c2e;
+    --bg-card: #1d1d1f;
+    --bg-card-hover: #2c2c2e;
+    --bg-input: #2c2c2e;
+    --bg-input-focus: #3a3a3c;
+
+    --fg-primary: #f5f5f7;
+    --fg-secondary: #86868b;
+    --fg-tertiary: #6e6e73;
+    --fg-on-accent: #ffffff;
+    --fg-muted: #8e8e93;
+
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --accent-pressed: #005bb5;
+    --accent-soft: rgba(0, 113, 227, 0.15);
+    --accent-glow: rgba(0, 113, 227, 0.4);
+
+    --success: #30d158;
+    --success-soft: rgba(48, 209, 88, 0.15);
+    --warning: #ff9f0a;
+    --warning-soft: rgba(255, 159, 10, 0.15);
+    --error: #ff453a;
+    --error-soft: rgba(255, 69, 58, 0.15);
+
+    --border: #38383a;
+    --border-focus: #0071e3;
+    --border-subtle: #2c2c2e;
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.5);
+    --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.6);
+    --shadow-accent: 0 4px 16px rgba(0, 113, 227, 0.3);
+  }
+}
+
+/* Theme transition */
+* {
+  transition: background-color var(--transition-base),
+              border-color var(--transition-base),
+              color var(--transition-base),
+              box-shadow var(--transition-base);
+}
+
+/* Disable transitions during theme switch to prevent flashing */
+.theme-transitioning * {
+  transition: none !important;
+}
+
+/* Theme toggle button */
+.theme-toggle {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--fg-primary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.theme-toggle:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--fg-tertiary);
+}
+
+.theme-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.theme-toggle-icon {
+  width: 22px;
+  height: 22px;
+  transition: transform var(--transition-base), opacity var(--transition-base);
+}
+
+[data-theme="light"] .theme-toggle-icon.sun {
+  transform: rotate(0deg) scale(1);
+  opacity: 1;
+}
+
+[data-theme="light"] .theme-toggle-icon.moon {
+  transform: rotate(-90deg) scale(0);
+  opacity: 0;
+}
+
+[data-theme="dark"] .theme-toggle-icon.sun {
+  transform: rotate(90deg) scale(0);
+  opacity: 0;
+}
+
+[data-theme="dark"] .theme-toggle-icon.moon {
+  transform: rotate(0deg) scale(1);
+  opacity: 1;
+}
+
+/* Print styles */
+@media print {
+  .header,
+  .bottom-nav,
+  .theme-toggle,
+  .btn,
+  .toast-container,
+  .modal-overlay,
+  .alarm-banner {
+    display: none !important;
+  }
+
+  .main {
+    padding: 0;
+    max-width: none;
+  }
+
+  .card {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  :root {
+    --bg-primary: white !important;
+    --bg-secondary: white !important;
+    --bg-card: white !important;
+    --fg-primary: black !important;
+    --fg-secondary: #333 !important;
+    --border: #ccc !important;
+  }
+}
