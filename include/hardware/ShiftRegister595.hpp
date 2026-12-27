@@ -9,6 +9,7 @@
 // controlador dedicado (TLC5947), como indica el README.
 
 #include <Arduino.h>
+#include <esp_timer.h>
 
 namespace gh {
 
@@ -41,11 +42,11 @@ private:
   uint16_t* duty_ = nullptr;   // Ciclo de trabajo por canal (0..top-1)
   uint8_t* frame_ = nullptr;   // Bytes a desplazar (MSB first)
   uint16_t top_ = 256;         // 1 << resolutionBits
-  hw_timer_t* timer_ = nullptr;
+  esp_timer_handle_t timer_ = nullptr;
   volatile uint16_t counter_ = 0;
   bool pwmEnabled_ = false;
 
-  static void IRAM_ATTR onTimer(); // ISR del temporizador
+  static void onTimer(void* arg);  // esp_timer callback
   void tick();                     // Lógica de un tick de PWM
   void shiftOutFrame();            // Desplaza frame_ a los 595
 };

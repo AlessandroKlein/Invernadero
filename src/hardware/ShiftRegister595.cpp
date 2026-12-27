@@ -44,7 +44,7 @@ void ShiftRegister595::setDigital(uint16_t ch, bool on) {
 
 void ShiftRegister595::setPwmEnabled(bool enabled, uint32_t freqHz, uint8_t resolutionBits) {
   // Detener el temporizador anterior si existía.
-  if (timer_) { timerAlarmDisable(timer_); timerDetachInterrupt(timer_); timerEnd(timer_); timer_ = nullptr; }
+  if (timer_) { esp_timer_stop(timer_); esp_timer_delete(timer_); timer_ = nullptr; }
 
   // Limitar resolución al rango 1..12 bits.
   if (resolutionBits < 1) resolutionBits = 1;
@@ -57,13 +57,19 @@ void ShiftRegister595::setPwmEnabled(bool enabled, uint32_t freqHz, uint8_t reso
   pwmEnabled_ = enabled;
   if (!enabled) { commit(); return; }
 
-  // Crear temporizador hardware: tick = freq * top.
-  timer_ = timerBegin(0, 80, true); // 80 MHz / 80 = 1 MHz base
-  uint64_t alarmCount = 1000000ULL / ((uint64_t)freqHz * top_);
-  if (alarmCount < 1) alarmCount = 1;
-  timerAttachInterrupt(timer_, &ShiftRegister595::onTimer, true);
-  timerAlarmWrite(timer_, (uint64_t)alarmCount, true); // auto-reload
-  timerAlarmEnable(timer_);
+  // Crear temporizador esp_timer periódico: period_us = 1s / (freqHz * top_)
+  esp_timer_create_args_t args = {
+    .callback = &ShiftRegister595::onTimer,
+    .arg = this,
+    .dispatch_method = ESP_TIMER_TASK,
+    .name = "shift595_pwm",
+    .skip_unhandled_events = false,
+  };
+  esp_timer_create(&args, &timer_);
+
+  uint64_t period_us = 1000000ULL / ((uint64_t)freqHz * top_);
+  if (period_us < 1) period_us = 1;
+  esp_timer_start_periodic(timer_, period_us);
 }
 
 void ShiftRegister595::commit() {
@@ -78,7 +84,7 @@ void ShiftRegister595::allOff() {
 
 void ShiftRegister595::tick() {
   // Incrementar contador de fase y calcular el bit de cada canal.
-  counter_++;
+  counter_ = counter_ + 1;
   if (counter_ >= top_) counter_ = 0;
   shiftOutFrame();
 }
@@ -108,8 +114,11 @@ void ShiftRegister595::shiftOutFrame() {
   digitalWrite(latchPin_, LOW);
 }
 
-void IRAM_ATTR ShiftRegister595::onTimer() {
-  if (s_instance) s_instance->tick();
+void ShiftRegister595::onTimer(void* arg) {
+  if (arg) {
+    ShiftRegister595* self = static_cast<ShiftRegister595*>(arg);
+    self->tick();
+  }
 }
 
 } // namespace gh

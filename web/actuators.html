@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Actuadores - Invernadero</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <style>
+    :root {
+      --bg-primary: #000000;
+      --bg-secondary: #1d1d1f;
+      --bg-tertiary: #2c2c2e;
+      --fg-primary: #f5f5f7;
+      --fg-secondary: #86868b;
+      --fg-tertiary: #6e6e73;
+      --accent: #0071e3;
+      --border: #38383a;
+      --radius: 12px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 32px;
+      --success: #30d158;
+      --error: #ff453a;
+      --warning: #ff9f0a;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--bg-primary); color: var(--fg-primary); min-height: 100vh; padding: var(--space-4); }
+    .header { max-width: 1400px; margin: 0 auto var(--space-6); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+    .header-content { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+    .header-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: var(--space-1); }
+    .header-subtitle { color: var(--fg-secondary); }
+    .nav-link { color: var(--accent); text-decoration: none; font-size: 15px; font-weight: 500; }
+    .nav-link:hover { text-decoration: underline; }
+    .card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-5); margin-bottom: var(--space-4); }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+    .card-title { font-size: 17px; font-weight: 600; }
+    .grid { display: grid; gap: var(--space-4); }
+    .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 1024px) { .grid-cols-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .grid-cols-4 { grid-template-columns: 1fr; } }
+    .actuator-card { display: flex; flex-direction: column; gap: var(--space-3); }
+    .actuator-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+    .actuator-name { font-size: 15px; font-weight: 600; color: var(--fg-primary); }
+    .actuator-mode { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .actuator-mode.manual { background: rgba(0, 113, 227, 0.15); color: var(--accent); }
+    .actuator-mode.auto { background: var(--bg-tertiary); color: var(--fg-secondary); }
+    .actuator-control { display: flex; flex-direction: column; gap: 12px; margin-top: auto; }
+    .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .toggle input { width: 0; height: 0; opacity: 0; }
+    .toggle-slider { width: 44px; height: 24px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 9999px; position: relative; transition: all 120ms; }
+    .toggle-slider::after { content: ''; width: 20px; height: 20px; background: white; border-radius: 50%; position: absolute; top: 1px; left: 1px; transition: transform 120ms; }
+    .toggle input:checked + .toggle-slider { background: var(--accent); border-color: var(--accent); }
+    .toggle input:checked + .toggle-slider::after { transform: translateX(20px); }
+    .toggle-label { font-size: 13px; color: var(--fg-secondary); }
+    .pwm-group { margin-top: 8px; }
+    .pwm-label { font-size: 12px; color: var(--fg-tertiary); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .pwm-value { font-weight: 600; color: var(--fg-primary); font-variant-numeric: tabular-nums; }
+    .badge-error { font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 6px; background: rgba(255, 69, 58, 0.15); color: var(--error); margin-top: 8px; }
+    .loading { display: flex; align-items: center; justify-content: center; min-height: 300px; color: var(--fg-tertiary); }
+    .empty-state { grid-column: 1 / -1; text-align: center; padding: var(--space-6); color: var(--fg-secondary); }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; box-shadow: 0 12px 48px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 12px; z-index: 1000; transform: translateX(120%); transition: transform 200ms; }
+    .toast.show { transform: translateX(0); }
+    .success { border-left: 3px solid var(--success); }
+    .error { border-left: 3px solid var(--error); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-content">
+      <div>
+        <h1 class="header-title">Actuadores</h1>
+        <p class="header-subtitle">Control de actuadores, válvulas, luces y equipos del invernadero</p>
+      </div>
+      <a href="/" class="nav-link">← Volver al dashboard</a>
+    </div>
+  </div>
+
+  <div class="alarm-banner hidden" id="alarmBanner" role="alert" aria-live="assertive">
+    <div class="alarm-content">
+      <svg class="alarm-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <path d="M12 9v4"></path>
+        <path d="M12 17h.01"></path>
+      </svg>
+      <span class="alarm-text" id="alarmText"></span>
+    </div>
+    <button class="alarm-dismiss" id="alarmDismiss" aria-label="Cerrar alarma">Cerrar</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Actuadores</h2>
+    </div>
+    <div class="grid grid-cols-4" id="actuatorsGrid" role="list">
+      <div class="loading" id="actuatorsLoading">Cargando actuadores...</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="alert" aria-live="polite">
+    <span id="toastMessage"></span>
+  </div>
+
+  <script src="../js/utils.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/actuators.js"></script>
+  <script src="../js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      App.init();
+      if (window.Actuators) window.Actuators.init('actuatorsGrid');
+
+      const dismiss = document.getElementById('alarmDismiss');
+      const banner = document.getElementById('alarmBanner');
+      if (dismiss && banner) {
+        dismiss.addEventListener('click', () => banner.classList.add('hidden'));
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+v3.30.0 - OTA Rollback UI, Apple-style Web UI, 10 ESP32 targets
+
+## Highlights
+- **OTA Rollback UI**: Complete web interface for firmware management with partition status visualization, update checking (GitHub releases), streaming download with progress, and rollback with confirmation modal
+- **Apple-style Web UI**: Full redesign with design tokens, dark/light mode, responsive grid, iOS-style toggles, cards, modals, toasts
+- **Pre-build Minification**: Automatic HTML/CSS/JS minification with gzip -9, inline resources, generates WebAssets.hpp
+- **10 ESP32 Targets**: Added S3R8 (16MB/8MB PSRAM), P4 (32MB), H2 (Thread/Matter), C61; partition tables for 16MB/32MB
+- **Complete Documentation**: 4 new docs + 7 updated + MkDocs deployed to GitHub Pages
+
+## New Features
+- `POST /api/v1/ota/rollback` - Rollback to previous partition
+- `GET /api/v1/ota/check` - Check GitHub releases for updates
+- `GET /api/v1/ota/download` - Stream firmware with Range support
+- `GET /api/v1/ota/status` - Partition states (valid/pending/invalid)
+- `OtaManager::checkForUpdate()`, `getPartitionInfo()`, `verifySignature()` (ECDSA placeholder)
+- `NetManager::getMode()`, `getActiveIP()` - AP/STA/ETH mode detection
+- WebServer binds to 0.0.0.0 (serves in AP mode)
+
+## Breaking Changes
+- `NetworkManager` renamed to `NetManager` (Arduino namespace conflict)
+- RestApi serves gzipped pages (Content-Encoding: gzip)
+- Build flags updated for PSRAM targets
+
+## Firmware Manifest
+Available at: https://github.com/AlessandroKlein/Invernadero/releases/download/v3.30.0/firmware_manifest.json
+
+## Documentation
+https://alessandroklein.github.io/Docs/invernadero/
